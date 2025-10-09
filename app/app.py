@@ -1,98 +1,39 @@
-from flask import Flask, request, jsonify
-from flask_pymongo import PyMongo
+# app.py (Versión optimizada)
+from flask import Flask
 from flask_cors import CORS
-from config import Config
-from decorators.auth_decorators import token_required
-from services.auth_service import *
-from services.tournament_service import create_tournament, get_tournament_by_id
-# Importar el nuevo servicio
-from services.squad_service import * 
-
-# Inicializar la aplicación
+from config import get_db_connection
+# Se crea la instancia de PyMongo aquí para que sea accesible globalmente
+# y pueda ser importada por los blueprints.
+mongo = get_db_connection()
 app = Flask(__name__)
-app.config.from_object(Config)
+def create_app():
+    """
+    Application Factory: Crea y configura la instancia de la aplicación Flask.
+    """
+    app = Flask(__name__)
 
-# Configurar CORS y la base de datos
-CORS(app, resources={r"/*": {"origins": "http://localhost:3000", "methods": ["GET", "POST", "PUT", "DELETE"]}})
-mongo = PyMongo(app)
+    # Inicializar extensiones
+    CORS(app, resources={r"/*": {
+        "origins": ["http://localhost:3000", "http://192.168.1.109:5173"], 
+        "methods": ["GET", "POST", "PUT", "DELETE"]
+    }})
+    # --- Registrar Blueprints ---
+    # Importar los blueprints dentro de la función para evitar importaciones circulares
+    from routes.auth_routes import auth_bp
+    from routes.tournament_routes import tournament_bp
+    from routes.squad_routes import squad_bp
+    from routes.player_routes import player_bp
+    from routes.match_routes import match_bp
 
-# ----------------- Rutas de Autenticación (Existentes) -----------------
-# ... register, login, profile ...
-@app.route('/register', methods=['POST'])
-def register():
-    data = request.json
-    username = data["username"]
-    email = data["email"]
-    password = data["password"]
-    response, status_code = register_user(mongo, username, email, password)
-    return jsonify(response), status_code
-@app.route('/register', methods=['POST'])
-def login():
-    data = request.json
-    email = data["email"]
-    password = data["password"]
-    response, status_code = login_user(mongo, email, password)
-    return jsonify(response), status_code
+    app.register_blueprint(auth_bp, url_prefix='/') # Prefijo base para auth
+    app.register_blueprint(tournament_bp, url_prefix='/api') # Prefijo para todas las rutas de torneos
+    app.register_blueprint(squad_bp, url_prefix='/api')
+    app.register_blueprint(player_bp, url_prefix='/api')
+    app.register_blueprint(match_bp, url_prefix='/api')
 
-@app.route('/profile', methods=['POST'])
-@token_required 
-def profile():
-    data = request.json
-    username = data["username"]
-    email = data["email"]
-    response, status_code = profile_user(mongo, email)
-    return jsonify(response), status_code
-
-
-# ----------------- Rutas de Torneos (Existentes) -----------------
-@app.route('/admin/tournaments/create', methods=['POST'])
-@token_required 
-def admin_tournaments_create():
-    data = request.json
-    message, status_code = create_tournament(mongo, data)
-    return jsonify(message), status_code
-
-@app.route('/admin/tournament', methods=['POST'])
-@token_required
-def get_admin_tournaments():
-    data = request.json
-    _id = data.get('id')
-    tournament, status_code = get_tournament_by_id(mongo, _id)
-    return jsonify(tournament), status_code
-
-# ----------------- NUEVA RUTA PARA CARGA DE EXCEL -----------------
-
-@app.route('/admin/tournaments/<tournamentId>/squads/create', methods=['POST'])
-@token_required 
-def admin_squads_create(tournamentId):
-    # 1. Verificar si se ha enviado un archivo llamado 'file'
-    if 'file' not in request.files:
-        return jsonify({"message": "No se encontró el archivo 'file' en la solicitud"}), 400
-    
-    excel_file = request.files['file']
-    
-    # 2. Verificar que el archivo no esté vacío y sea un Excel
-    if excel_file.filename == '':
-        return jsonify({"message": "El archivo está vacío"}), 400
-    
-    # Opcional: Validar la extensión (solo .xlsx, .xls)
-    if not excel_file.filename.endswith(('.xlsx', '.xls')):
-        return jsonify({"message": "Formato de archivo no soportado. Debe ser .xlsx o .xls"}), 400
-
-    # 3. Llamar al servicio para procesar el archivo
-    # La función process_excel_and_create_squads recibe el objeto FileStorage.
-    message, status_code = process_excel_and_create_squads(mongo, excel_file, tournamentId)
-    
-    return jsonify(message), status_code
-
-@app.route('/admin/tournaments/<tournamentId>/squads/', methods=['POST'])
-@token_required 
-def get_admin_squads(tournamentId):
-    squads, status_code = get_admin_squads_all(mongo, tournamentId)
-    return jsonify(squads), status_code
-
-
-
+    return app
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app = create_app()
+    # app.run(debug=True)
+    app.run(host='0.0.0.0', port=5000, debug=True)

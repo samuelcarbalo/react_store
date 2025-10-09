@@ -47,7 +47,7 @@ def process_excel_and_create_squads(mongo, excel_file_stream, tournamentId):
             squad["players_ids"] = []
             squad["tournamentId"] = ObjectId(tournamentId)
 
-        mongo.db.squads.insert_many(squad_list)
+        mongo.squads.insert_many(squad_list)
 
         return {"message": f"Se han registrado {len(squad_list)} equipos exitosamente"}, 201
 
@@ -59,7 +59,7 @@ def process_excel_and_create_squads(mongo, excel_file_stream, tournamentId):
 
 def get_admin_squads_all(mongo, _id):
     try:
-        squads = list(mongo.db.squads.find({"tournamentId": ObjectId(_id)}))
+        squads = list(mongo.squads.find({"tournamentId": ObjectId(_id)}))
         # CORRECCIÓN: Se cambió squads["_id"] por sq["_id"] dentro del bucle.
         for sq in squads:
             sq["_id"] = str(sq["_id"])
@@ -72,7 +72,7 @@ def get_admin_squads_all(mongo, _id):
     
 def get_admin_squads_byId(mongo, _id):
     try:
-        squad = mongo.db.squads.find_one({"_id": ObjectId(_id)}) # Cambiado a "squad" para claridad
+        squad = mongo.squads.find_one({"_id": ObjectId(_id)}) # Cambiado a "squad" para claridad
         if squad:
             squad["_id"] = str(squad["_id"])
             squad["tournamentId"] = str(squad["tournamentId"])
@@ -88,7 +88,7 @@ def get_admin_squads_byId(mongo, _id):
 def admin_update_squad_byId(mongo, _id, data):
     try:
         # Usamos find_one_and_update para ser más directos
-        result = mongo.db.squads.update_one(
+        result = mongo.squads.update_one(
             {"_id": ObjectId(_id)},
             {"$set": data}
         )
@@ -112,7 +112,7 @@ def get_squad_statistics_by_tournament(mongo, tournament_id):
     """
     try:
         # 1. Obtener todos los equipos del torneo
-        squads = list(mongo.db.squads.find({"tournamentId": ObjectId(tournament_id)}))
+        squads = list(mongo.squads.find({"tournamentId": ObjectId(tournament_id)}))
 
         if not squads:
             return {"message": "No se encontraron equipos para este torneo"}, 404
@@ -153,3 +153,21 @@ def get_squad_statistics_by_tournament(mongo, tournament_id):
         return {"message": "ID de torneo inválido"}, 400
     except Exception as e:
         return {"message": f"Ocurrió un error al obtener las estadísticas: {str(e)}"}, 500
+
+def admin_delete_squad_byId(mongo, _id):
+    """
+    Elimina un equipo específico por su ID.
+    """
+    try:
+        result = mongo.squads.delete_one({"_id": ObjectId(_id)})
+        
+        if result.deleted_count == 0:
+            return {"message": "Equipo no encontrado"}, 404
+        
+        return {"message": "Equipo eliminado exitosamente"}, 200
+        
+    except InvalidId:
+        return {"message": "ID de equipo inválido"}, 400
+    except Exception as e:
+        return {"message": f"Error al eliminar el equipo: {str(e)}"}, 500
+

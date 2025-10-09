@@ -36,7 +36,7 @@ def process_excel_and_create_players(mongo, excel_file_stream, tournamentId, squ
             player["squadId"] = ObjectId(squadId) # Esto sugiere que cada fila es un JUGADOR de un SQUAD
 
         # CREATE: Inserción en MongoDB
-        mongo.db.squads.insert_many(squad_list)
+        mongo.squads.insert_many(squad_list)
 
         return {"message": f"Se han registrado {len(squad_list)} jugadores exitosamente"}, 201
 
@@ -54,7 +54,7 @@ def get_player(mongo, player_id):
     Recupera un jugador específico por su ID.
     """
     try:
-        player = mongo.db.squads.find_one({"_id": ObjectId(player_id)})
+        player = mongo.squads.find_one({"_id": ObjectId(player_id)})
         
         if player:
             # Convierte el ObjectId a string para una respuesta JSON válida
@@ -79,7 +79,7 @@ def get_all_players(mongo, squadId=None):
         except:
             return {"message": "ID de equipo inválido"}, 400
 
-    players_cursor = mongo.db.squads.find(query)
+    players_cursor = mongo.squads.find(query)
     
     player_list = []
     for player in players_cursor:
@@ -102,7 +102,7 @@ def update_player(mongo, player_id, data):
         data.pop('_id', None) 
         
         # Las actualizaciones de MongoDB se especifican con operadores como '$set'
-        result = mongo.db.squads.update_one(
+        result = mongo.squads.update_one(
             {"_id": ObjectId(player_id)},
             {"$set": data}
         )
@@ -125,7 +125,7 @@ def delete_player(mongo, player_id):
     Elimina un jugador específico por su ID.
     """
     try:
-        result = mongo.db.squads.delete_one({"_id": ObjectId(player_id)})
+        result = mongo.squads.delete_one({"_id": ObjectId(player_id)})
         
         if result.deleted_count == 0:
             return {"message": "Jugador no encontrado"}, 404
@@ -170,7 +170,7 @@ def get_player_statistics_by_tournament(mongo, tournament_id):
             ]
 
             # Ejecutar la agregación en la colección (aquí se usa 'squads' según tu código)
-            top_players_cursor = mongo.db.squads.aggregate(pipeline)
+            top_players_cursor = mongo.squads.aggregate(pipeline)
 
             # Procesar y serializar los resultados para la respuesta JSON
             player_list = []

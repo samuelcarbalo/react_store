@@ -6,7 +6,7 @@ from bson import ObjectId
 def create_tournament(mongo, data):
     """Inserta un nuevo documento de torneo en la base de datos."""
     try:
-        result = mongo.db.tournaments.insert_one(data)
+        result = mongo.tournaments.insert_one(data)
         return {"message": "Torneo registrado exitosamente", "id": str(result.inserted_id)}, 201
     except Exception as e:
         return {"message": f"Error al crear el torneo: {str(e)}"}, 500
@@ -16,7 +16,7 @@ def create_tournament(mongo, data):
 def get_tournament_by_id(mongo, _id):
     """Busca y devuelve un torneo por su ObjectId."""
     try:
-        tournament = mongo.db.tournaments.find_one({"_id": ObjectId(_id)})
+        tournament = mongo.tournaments.find_one({"_id": ObjectId(_id)})
         
         if not tournament:
             return {"message": "Torneo no encontrado"}, 404
@@ -34,7 +34,7 @@ def get_tournaments_admin(mongo, email):
     """Busca y devuelve todos los torneos asociados a un email de administrador."""
     try:
         # Usamos .find() para obtener potencialmente múltiples torneos
-        tournaments_cursor = mongo.db.tournaments.find({"email": email})
+        tournaments_cursor = mongo.tournaments.find({"email": email})
         
         tournaments_list = []
         for tournament in tournaments_cursor:
@@ -61,7 +61,7 @@ def get_tournaments_admin(mongo, email):
 def get_all_tournaments(mongo):
     """Busca y devuelve la lista de todos los torneos."""
     try:
-        tournaments_cursor = mongo.db.tournaments.find({})
+        tournaments_cursor = mongo.tournaments.find({})
         
         tournament_list = []
         for tournament in tournaments_cursor:
@@ -82,7 +82,7 @@ def update_tournament(mongo, _id, data):
         # Quita el _id si viene en los datos para evitar errores de actualización
         data.pop('_id', None) 
         
-        result = mongo.db.tournaments.update_one(
+        result = mongo.tournaments.update_one(
             {"_id": ObjectId(_id)},
             {"$set": data} # Usa $set para actualizar solo los campos provistos
         )
@@ -104,7 +104,7 @@ def update_tournament(mongo, _id, data):
 def delete_tournament(mongo, _id):
     """Elimina un torneo específico por su ObjectId."""
     try:
-        result = mongo.db.tournaments.delete_one({"_id": ObjectId(_id)})
+        result = mongo.tournaments.delete_one({"_id": ObjectId(_id)})
         
         if result.deleted_count == 0:
             return {"message": "Torneo no encontrado"}, 404

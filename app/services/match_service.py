@@ -67,7 +67,7 @@ def process_excel_and_create_matches(mongo, excel_file_stream, tournamentId: str
             encounters_to_insert.append(match_data)
 
         # Inserción en MongoDB
-        mongo.db.encounters.insert_many(encounters_to_insert)
+        mongo.encounters.insert_many(encounters_to_insert)
 
         return {"message": f"Se han registrado {len(encounters_to_insert)} encuentros exitosamente"}, 201
 
@@ -93,7 +93,7 @@ def get_matches_by_matchday_number(mongo, tournamentId: str, matchday_number: in
     """Recupera todos los encuentros de una jornada específica."""
     try:
         tournament_oid = ObjectId(tournamentId)
-        matches_cursor = mongo.db.encounters.find({
+        matches_cursor = mongo.encounters.find({
             "tournamentId": tournament_oid,
             "matchday_number": int(matchday_number)
         }).sort("match_date", 1) # Ordenar por fecha
@@ -118,7 +118,7 @@ def get_current_matchday_info(mongo, tournamentId: str) -> Tuple[List[dict], int
         today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
         
         # 1. Buscar la próxima jornada (fecha >= hoy)
-        next_match = mongo.db.encounters.find_one(
+        next_match = mongo.encounters.find_one(
             {"tournamentId": tournament_oid, "match_date": {"$gte": today}},
             sort=[("matchday_number", 1)]
         )
@@ -127,7 +127,7 @@ def get_current_matchday_info(mongo, tournamentId: str) -> Tuple[List[dict], int
             matchday_to_load = next_match['matchday_number']
         else:
             # 2. Si no hay próximas, buscar la última jornada pasada (fecha < hoy)
-            last_match = mongo.db.encounters.find_one(
+            last_match = mongo.encounters.find_one(
                 {"tournamentId": tournament_oid, "match_date": {"$lt": today}},
                 sort=[("matchday_number", -1)]
             )
@@ -165,7 +165,7 @@ def get_adjacent_matchday(mongo, tournamentId: str, current_matchday_number: int
         else:
             return {"message": "Dirección de navegación inválida. Use 'next' o 'prev'"}, 400
 
-        next_matchday = mongo.db.encounters.find_one(
+        next_matchday = mongo.encounters.find_one(
             {"tournamentId": tournament_oid, "matchday_number": {operator: current_number}},
             sort=[("matchday_number", sort_order)]
         )
@@ -196,7 +196,7 @@ def update_match_result(mongo, match_id: str, local_score: int, visitor_score: i
             "status": "completed" if is_completed else "scheduled"
         }
 
-        result = mongo.db.encounters.update_one(
+        result = mongo.encounters.update_one(
             {"_id": match_oid},
             {"$set": update_data}
         )
@@ -220,7 +220,7 @@ def delete_match(mongo, match_id: str) -> Tuple[dict, int]:
     """Elimina un encuentro específico por su ID."""
     try:
         match_oid = ObjectId(match_id)
-        result = mongo.db.encounters.delete_one({"_id": match_oid})
+        result = mongo.encounters.delete_one({"_id": match_oid})
         
         if result.deleted_count == 0:
             return {"message": "Encuentro no encontrado"}, 404
@@ -234,7 +234,7 @@ def delete_matchday(mongo, tournamentId: str, matchday_number: int) -> Tuple[dic
     """Elimina todos los encuentros de una jornada específica."""
     try:
         tournament_oid = ObjectId(tournamentId)
-        result = mongo.db.encounters.delete_many({
+        result = mongo.encounters.delete_many({
             "tournamentId": tournament_oid,
             "matchday_number": int(matchday_number)
         })
